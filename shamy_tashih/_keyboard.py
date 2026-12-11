@@ -296,12 +296,6 @@ def recover(text: str, target: str = "", source: str = "") -> str:
         origin = source or _guess_source(text)
         converted = convert(text, origin, target)
         return converted if score(converted, target) >= 0.8 else text
-    from ._layout import fix_layout, looks_mislaid
-
-    if looks_mislaid(text):
-        # The Arabic table has tells ("]", ";" and friends) that no other layout explains,
-        # so a line carrying them is not ambiguous.
-        return fix_layout(text)
     ranked = detect(text, limit=12)
     if not ranked:
         return text
