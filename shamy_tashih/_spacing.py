@@ -33,8 +33,10 @@ def fix_spacing(text: str) -> str:
     Line structure is kept: only spaces and tabs inside a line are touched, and trailing
     spaces at the end of a line are removed.
     """
-    out = squeeze_repeats(text)
-    out = _SPACE_BEFORE_PUNCTUATION.sub(r"\1", out)
+    return _tidy_spacing(squeeze_repeats(text))
+
+
+def _tidy_spacing(text: str) -> str:
+    out = _SPACE_BEFORE_PUNCTUATION.sub(r"\1", text)
     out = _RUN_OF_SPACES.sub(" ", out)
-    out = "\n".join(line.rstrip() for line in out.split("\n"))
-    return out
+    return "\n".join(line.rstrip() for line in out.split("\n"))

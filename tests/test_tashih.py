@@ -201,6 +201,31 @@ def test_fix_rejects_non_text():
         fix(42)
 
 
+@pytest.mark.parametrize(
+    "text, options, changed",
+    [
+        ("thilm rw]d", {"layout": True}, {"layout"}),
+        ("thilm rw]d", {}, set()),
+        ("hello there", {"layout": True}, set()),
+        ("كتاااب", {}, {"repeats"}),
+        ("کتاب", {}, {"variants"}),
+        ("صباح  الخير !", {}, {"spacing"}),
+        ("كـتاااب   !", {}, {"variants", "repeats", "spacing"}),
+        ("٢٠٢٦", {}, set()),
+        ("٢٠٢٦", {"digits": True}, {"variants"}),
+        ("3ayez  a2ol 7aga", {"layout": True, "digits": True}, set()),
+    ],
+)
+def test_report_identifies_the_steps_that_changed_text(text, options, changed):
+    steps = ("layout", "variants", "repeats", "spacing")
+    assert shamy_tashih.report(text, **options) == {step: step in changed for step in steps}
+
+
+def test_report_rejects_non_text():
+    with pytest.raises(TypeError, match=r"report\(\) expects a str"):
+        shamy_tashih.report(42)
+
+
 # --- command line ----------------------------------------------------------
 
 

@@ -68,6 +68,10 @@ Arabic also gets `fix()`, the cleanup that has nothing to do with the layout: ke
 variant letters (ي/ی, ك/ک), invisible marks, tatweel, repeated letters and stray spaces.
 `fix_layout()` is the Arabic-only shortcut, kept for compatibility with 0.1.0.
 
+`report(text, layout=False, digits=False)` uses the same options as `fix()` and shows
+which steps changed the text. For example, `report("كتاااب")` returns
+`{"layout": False, "variants": False, "repeats": True, "spacing": False}`.
+
 ## Layouts
 
 `us`, `es`, `fr` (AZERTY), `de` (QWERTZ), `tr`, `pl`, `ar`, `fa`, `he`, `ru`, `uk`, `el`,

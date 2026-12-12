@@ -35,7 +35,7 @@ from ._keyboard import (
 )
 from ._layout import fix_layout, looks_mislaid, to_arabic_keys, to_latin_keys
 from ._pinyin import looks_like_pinyin
-from ._spacing import fix_spacing, squeeze_repeats
+from ._spacing import _tidy_spacing, fix_spacing, squeeze_repeats
 from ._variants import fix_variants, to_ascii_digits
 
 __version__ = "0.2.0"
@@ -58,11 +58,23 @@ __all__ = [
     "has_arabic",
     "is_arabizi",
     "looks_mislaid",
+    "report",
     "squeeze_repeats",
     "to_arabic_keys",
     "to_ascii_digits",
     "to_latin_keys",
 ]
+
+
+def _repair_stages(text: str, layout: bool, digits: bool) -> tuple[str, str, str, str]:
+    """Return the text after each stage of Arabic repair."""
+    if is_arabizi(text):
+        return text, text, text, text
+    after_layout = fix_layout(text) if layout and looks_mislaid(text) else text
+    after_variants = fix_variants(after_layout, digits=digits)
+    after_repeats = squeeze_repeats(after_variants)
+    after_spacing = _tidy_spacing(after_repeats)
+    return after_layout, after_variants, after_repeats, after_spacing
 
 
 def fix(text: str, layout: bool = False, digits: bool = False) -> str:
@@ -80,11 +92,22 @@ def fix(text: str, layout: bool = False, digits: bool = False) -> str:
     """
     if not isinstance(text, str):
         raise TypeError("fix() expects a str, got %s" % type(text).__name__)
-    if is_arabizi(text):
-        return text
-    out = text
-    if layout and looks_mislaid(out):
-        out = fix_layout(out)
-    out = fix_variants(out, digits=digits)
-    out = fix_spacing(out)
-    return out
+    return _repair_stages(text, layout, digits)[-1]
+
+
+def report(text: str, layout: bool = False, digits: bool = False) -> dict:
+    """Show which stages of :func:`fix` changed the text.
+
+    The result maps ``layout``, ``variants``, ``repeats`` and ``spacing`` to booleans.
+    Each stage compares its input with its output, so repeated letters count under
+    ``repeats`` and whitespace changes count under ``spacing``.
+    """
+    if not isinstance(text, str):
+        raise TypeError("report() expects a str, got %s" % type(text).__name__)
+    after_layout, after_variants, after_repeats, after_spacing = _repair_stages(text, layout, digits)
+    return {
+        "layout": after_layout != text,
+        "variants": after_variants != after_layout,
+        "repeats": after_repeats != after_variants,
+        "spacing": after_spacing != after_repeats,
+    }

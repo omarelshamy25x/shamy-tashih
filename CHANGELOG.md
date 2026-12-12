@@ -21,6 +21,7 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - `--to-latin` prints the US keys that produce Arabic-layout text (#3).
+- `report()` identifies which repair steps changed a line of text (#2).
 
 ## [0.1.0] - 2026-12-06
 
