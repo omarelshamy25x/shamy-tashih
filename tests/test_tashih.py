@@ -8,6 +8,8 @@ import pytest
 
 import shamy_tashih
 from shamy_tashih import (
+    convert,
+    coverage,
     fix,
     fix_layout,
     fix_spacing,
@@ -41,6 +43,29 @@ def test_docstrings_still_run():
 
 
 # --- wrong keyboard layout -------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "word, keys",
+    [
+        ("한글", "gksrmf"),
+        ("값", "rkqt"),
+        ("닭", "ekfr"),
+        ("깎", "RkR"),
+        ("쌌", "TkT"),
+        ("꽤", "Rho"),
+        ("앉아", "dkswdk"),
+        ("가사", "rktk"),
+    ],
+)
+def test_hangul_round_trips_through_us_keys(word, keys):
+    assert convert(word, "ko", "us") == keys
+    assert convert(keys, "us", "ko") == word
+
+
+def test_hangul_coverage_counts_each_syllable_once():
+    assert coverage("한글", "ko") == 1.0
+    assert coverage("값 x", "ko") == 0.5
 
 
 def test_latin_layout_line_decodes_to_the_arabic_it_meant():

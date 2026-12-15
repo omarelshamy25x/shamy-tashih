@@ -56,6 +56,32 @@ _JUNG = "\u314f\u3150\u3151\u3152\u3153\u3154\u3155\u3156\u3157\u3158\u3159\u315
 _JONG = "\u3131\u3132\u3133\u3134\u3135\u3136\u3137\u3139\u313a\u313b\u313c\u313d\u313e\u313f\u3140\u3141\u3142\u3144\u3145\u3146\u3147\u3148\u314a\u314b\u314c\u314d\u314e"
 
 
+# Two-key vowels and finals on Dubeolsik. Doubled consonants use Shift.
+_COMPOUNDS = {
+    "ㅗㅏ": "ㅘ", "ㅗㅐ": "ㅙ", "ㅗㅣ": "ㅚ", "ㅜㅓ": "ㅝ", "ㅜㅔ": "ㅞ",
+    "ㅜㅣ": "ㅟ", "ㅡㅣ": "ㅢ",
+    "ㄱㅅ": "ㄳ", "ㄴㅈ": "ㄵ", "ㄴㅎ": "ㄶ", "ㄹㄱ": "ㄺ", "ㄹㅁ": "ㄻ",
+    "ㄹㅂ": "ㄼ", "ㄹㅅ": "ㄽ", "ㄹㅌ": "ㄾ", "ㄹㅍ": "ㄿ", "ㄹㅎ": "ㅀ",
+    "ㅂㅅ": "ㅄ",
+}
+_SPLIT = {jamo: keys for keys, jamo in _COMPOUNDS.items()}
+
+
+def _is_syllable(char: str) -> bool:
+    return "가" <= char <= "힣"
+
+
+def _decompose_hangul(char: str) -> str:
+    """Reverse _compose and expand compounds into individual keyboard jamo."""
+    if not _is_syllable(char):
+        return _SPLIT.get(char, char)
+    initial_vowel, final = divmod(ord(char) - 0xAC00, 28)
+    initial, vowel = divmod(initial_vowel, 21)
+    jung = _JUNG[vowel]
+    jong = _JONG[final - 1] if final else ""
+    return _CHO[initial] + _SPLIT.get(jung, jung) + _SPLIT.get(jong, jong)
+
+
 def layout_names() -> list:
     """Every layout this library knows, as short names such as ``"ar"`` or ``"ru"``."""
     return sorted(LAYOUTS)
@@ -69,21 +95,27 @@ def layout_label(name: str) -> str:
         raise KeyError("unknown layout %r; known layouts are %s" % (name, ", ".join(layout_names())))
 
 
-def _inverse(name: str) -> dict:
+def _inverse(keys: dict) -> dict:
     table = {}
-    for iso, (plain, shifted) in LAYOUTS[name]["keys"].items():
+    for iso, (plain, shifted) in keys.items():
         table.setdefault(plain, (iso, 0))
         table.setdefault(shifted, (iso, 1))
     return table
 
 
+# The US table folds letter case. Preserve Shift for Dubeolsik only.
+_US_FOR_KOREAN = {
+    iso: (plain, shifted.upper())
+    for iso, (plain, shifted) in LAYOUTS["us"]["keys"].items()
+}
+_US_FOR_KOREAN_INVERSE = _inverse(_US_FOR_KOREAN)
 _INVERSE_CACHE = {}
 
 
 def _inverse_cached(name: str) -> dict:
     table = _INVERSE_CACHE.get(name)
     if table is None:
-        table = _INVERSE_CACHE[name] = _inverse(name)
+        table = _INVERSE_CACHE[name] = _inverse(LAYOUTS[name]["keys"])
     return table
 
 
@@ -93,6 +125,8 @@ def coverage(text: str, layout: str) -> float:
     if not chars:
         return 0.0
     table = _inverse_cached(layout)
+    if layout == "ko":
+        return sum(char in table or char in _SPLIT or _is_syllable(char) for char in chars) / len(chars)
     return sum(1 for char in chars if char in table) / len(chars)
 
 
@@ -104,6 +138,12 @@ def convert(text: str, from_layout: str, to_layout: str) -> str:
     """
     source = _inverse_cached(from_layout)
     target = LAYOUTS[to_layout]["keys"]
+    if from_layout == "ko" and to_layout != "ko":
+        text = "".join(_decompose_hangul(char) for char in text)
+    if from_layout == "us" and to_layout == "ko":
+        source = _US_FOR_KOREAN_INVERSE
+    elif from_layout == "ko" and to_layout == "us":
+        target = _US_FOR_KOREAN
     out = []
     for char in text:
         hit = source.get(char)
@@ -131,7 +171,12 @@ def compose_hangul(text: str) -> str:
     cho = jung = jong = ""
     for index, char in enumerate(text):
         following = text[index + 1] if index + 1 < len(text) else ""
-        if char in _JONG and cho and jung and not jong and (not following or following not in _JUNG):
+        can_end = not following or following not in _JUNG
+        if jung and not jong and jung + char in _COMPOUNDS:
+            jung = _COMPOUNDS[jung + char]
+        elif jong and can_end and jong + char in _COMPOUNDS:
+            jong = _COMPOUNDS[jong + char]
+        elif char in _JONG and cho and jung and not jong and can_end:
             jong = char
         elif char in _CHO:
             if cho:
