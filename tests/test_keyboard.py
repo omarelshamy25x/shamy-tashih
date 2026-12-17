@@ -117,6 +117,21 @@ def test_recover_decodes_arabic_tells_without_a_target():
     assert recover("thilm rw]d") == "فاهمة قصدي"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[kt,",   # хлеб
+        ";er",    # жук
+        "c]tpl",  # съезд
+        "'[j",    # эхо
+    ],
+)
+def test_recover_does_not_guess_arabic_for_ambiguous_russian_tells(text):
+    # detect() can see equally plausible Russian and Arabic readings. Leave the
+    # original text alone rather than silently choosing the wrong language.
+    assert recover(text) == text
+
+
 def test_recover_refuses_to_guess_between_rival_layouts():
     assert recover("ghbdtn") == "ghbdtn"
 
